@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MBA Q&A Drill</title>
+<style>
+  :root{--brand:#1f6feb;}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; margin:0; color:#111;}
+  header{position:sticky;top:0;background:#fff;border-bottom:1px solid #eee;z-index:10}
+  .bar{display:flex;gap:.5rem;align-items:center;justify-content:space-between;padding:.75rem 1rem;}
+  .tabs{display:flex;gap:.5rem;flex-wrap:wrap}
+  .tabs button{border:1px solid #ddd;background:#f9f9f9;padding:.4rem .8rem;border-radius:.5rem;cursor:pointer}
+  .tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+  main{padding:1rem;max-width:980px;margin:0 auto}
+  h2{margin:.5rem 0 1rem}
+  .grid{display:grid;gap:1rem}
+  @media(min-width:900px){.grid-2{grid-template-columns:1fr 1fr}}
+  label{font-weight:600;display:block;margin:.5rem 0 .25rem}
+  input[type="text"],input[type="number"],textarea,select{width:100%;padding:.6rem;border:1px solid #ddd;border-radius:.5rem;background:#fff}
+  textarea{min-height:120px}
+  .row{display:flex;gap:.5rem;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:.4rem;border:1px solid #ddd;background:#fff;padding:.5rem .9rem;border-radius:.5rem;cursor:pointer}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.warn{background:#ffd1d1;border-color:#ffb3b3}
+  .muted{color:#666}
+  .pill{display:inline-block;background:#eef4ff;color:#244; padding:.1rem .5rem;border-radius:999px;border:1px solid #dbe5ff}
+  table{width:100%;border-collapse:collapse}
+  th,td{border-bottom:1px solid #eee;padding:.6rem;text-align:left;vertical-align:top}
+  .card{border:1px solid #eee;border-radius:.8rem;padding:1rem;background:#fff}
+  .flex{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+  .right{margin-left:auto}
+  .kbd{border:1px solid #ddd;border-bottom-width:2px;border-radius:.3rem;padding:.1rem .35rem;background:#fbfbfb}
+  .progress{height:10px;background:#eee;border-radius:8px;overflow:hidden}
+  .progress > div{height:100%;background:var(--brand);width:0%}
+  .stat{padding:.6rem .8rem;border:1px solid #eee;border-radius:.6rem;background:#fafafa}
+  .danger{color:#a00}
+  .green{color:#0a0}
+  .small{font-size:.9rem}
+  .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <strong>📚 MBA Q&A Drill</strong>
+    <div class="tabs">
+      <button data-tab="create" class="active">作成</button>
+      <button data-tab="drill">ドリル</button>
+      <button data-tab="library">ライブラリ</button>
+      <button data-tab="stats">成績</button>
+      <button data-tab="settings">設定</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- 作成 -->
+  <section id="create" class="tab">
+    <h2>新規カード作成（引用 → 質問生成 → 回答）</h2>
+    <div class="grid grid-2">
+      <div class="card">
+        <label>引用 / メモ（ケース・授業・ニュースの断片）</label>
+        <textarea id="quoteInput" placeholder="該当箇所を貼り付け…"></textarea>
+        <div class="row">
+          <button class="btn" id="genQsBtn">🤖 質問を3つ提案</button>
+          <span class="muted small">※ OpenAI APIキー設定時に使用可</span>
+        </div>
+        <div id="suggestions" class="grid" style="margin-top:.6rem;"></div>
+      </div>
+      <div class="card">
+        <label>質問</label>
+        <textarea id="questionInput" placeholder="自分が解きたい形の問いを書く…"></textarea>
+        <label>回答（自分の言葉で）</label>
+        <textarea id="answerInput" placeholder="要点・ロジック・根拠を簡潔に…"></textarea>
+        <div class="row">
+          <div style="flex:1">
+            <label>分野</label>
+            <input id="fieldInput" type="text" list="fieldList" placeholder="例：Finance / Strategy / Leadership">
+            <datalist id="fieldList"></datalist>
+          </div>
+          <div>
+            <label>難易度</label>
+            <select id="diffInput">
+              <option value="1">1（基礎）</option>
+              <option value="2" selected>2（標準）</option>
+              <option value="3">3（難）</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:.5rem">
+          <button class="btn primary" id="saveBtn">＋ 保存（Enter）</button>
+          <button class="btn" id="clearBtn">クリア</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ドリル -->
+  <section id="drill" class="tab" style="display:none">
+    <h2>ドリル</h2>
+    <div class="card">
+      <div class="row">
+        <div>
+          <label>モード</label>
+          <select id="drillMode">
+            <option value="due" selected>本日分（期日到来）</option>
+            <option value="random">ランダム</option>
+            <option value="filter">フィルタ指定</option>
+          </select>
+        </div>
+        <div>
+          <label>件数</label>
+          <input id="batchSize" type="number" value="20" min="1" max="999" />
+        </div>
+        <div>
+          <label>分野フィルタ（任意）</label>
+          <input id="drillField" type="text" list="fieldList" placeholder="Finance など">
+        </div>
+        <div>
+          <label>難易度≦</label>
+          <select id="maxDiff">
+            <option value="3" selected>3</option>
+            <option value="2">2</option>
+            <option value="1">1</option>
+          </select>
+        </div>
+        <button class="btn primary right" id="startDrillBtn">▶ 開始</button>
+      </div>
+    </div>
+
+    <div id="drillArea" class="card" style="display:none;margin-top:1rem">
+      <div class="flex">
+        <div class="pill" id="metaField">Field</div>
+        <div class="pill" id="metaDiff">Diff</div>
+        <div class="muted small right"><span id="counter">0/0</span></div>
+      </div>
+      <div class="progress" style="margin:.6rem 0 .8rem"><div id="progBar"></div></div>
+
+      <div id="qArea" style="white-space:pre-wrap;font-size:1.05rem"></div>
+      <div id="aArea" style="white-space:pre-wrap;display:none;margin-top:.8rem;border-top:1px dashed #ddd;padding-top:.8rem"></div>
+
+      <div class="row" style="margin-top:1rem">
+        <button class="btn" id="showAnsBtn">答えを見る <span class="kbd">Space</span></button>
+        <div class="right"></div>
+        <button class="btn warn" id="markWrong">× <span class="kbd">1</span></button>
+        <button class="btn" id="markDoubt">△ <span class="kbd">2</span></button>
+        <button class="btn green" id="markRight">○ <span class="kbd">3</span></button>
+        <button class="btn" id="nextBtn">次へ <span class="kbd">N</span></button>
+      </div>
+      <div class="small muted" style="margin-top:.5rem">ショートカット：Space=答え / 1=× / 2=△ / 3=○ / N=次へ</div>
+    </div>
+
+    <div id="drillDone" class="card" style="display:none;margin-top:1rem">
+      <h3>おつかれさま！</h3>
+      <div class="flex">
+        <div class="stat">○ 正解：<b id="sumRight">0</b></div>
+        <div class="stat">△ どちらか：<b id="sumDoubt">0</b></div>
+        <div class="stat">× 間違い：<b id="sumWrong">0</b></div>
+      </div>
+      <p class="small muted">成績タブで分野別の伸びを確認できます。</p>
+    </div>
+  </section>
+
+  <!-- ライブラリ -->
+  <section id="library" class="tab" style="display:none">
+    <h2>ライブラリ（全カード）</h2>
+    <div class="card">
+      <div class="row">
+        <input id="searchBox" type="text" placeholder="検索（質問/回答/引用/分野）" />
+        <select id="sortBy">
+          <option value="createdAt">作成日</option>
+          <option value="nextReviewAt">次回復習日</option>
+          <option value="field">分野</option>
+          <option value="difficulty">難易度</option>
+        </select>
+        <button class="btn" id="exportJson">JSONエクスポート</button>
+        <button class="btn" id="exportCsv">CSVエクスポート</button>
+        <label class="btn">
+          CSVインポート
+          <input id="importCsv" type="file" accept=".csv" style="display:none">
+        </label>
+        <button class="btn warn right" id="wipeAll">全消去（注意）</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:1rem;overflow:auto">
+      <table id="table">
+        <thead>
+          <tr>
+            <th>分野</th><th>難</th><th>質問</th><th>回答</th><th>引用</th><th>次回</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 成績 -->
+  <section id="stats" class="tab" style="display:none">
+    <h2>成績</h2>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>サマリー</h3>
+        <div class="flex">
+          <div class="stat">カード数：<b id="stCards">0</b></div>
+          <div class="stat">今日の期日到来：<b id="stDue">0</b></div>
+          <div class="stat">連続日数：<b id="stStreak">0</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>分野別 正答率</h3>
+        <div id="fieldStats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="settings" class="tab" style="display:none">
+    <h2>設定</h2>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>OpenAI API（任意）</h3>
+        <label>APIキー</label>
+        <input id="apiKeyInput" type="text" placeholder="sk-..." />
+        <div class="row" style="margin-top:.5rem">
+          <button class="btn primary" id="saveApiKey">保存</button>
+          <button class="btn" id="clearApiKey">削除</button>
+          <span class="small muted">※個人利用想定。公開URLではキーの取り扱いに注意。</span>
+        </div>
+        <h3 style="margin-top:1rem">質問生成のプロンプト（上級者向け）</h3>
+        <textarea id="promptTpl" class="mono" style="min-height:100px"></textarea>
+        <button class="btn" id="savePrompt">保存</button>
+      </div>
+      <div class="card">
+        <h3>バックアップ</h3>
+        <button class="btn" id="backupJson">バックアップ（JSON保存）</button>
+        <input id="restoreFile" type="file" accept=".json" />
+        <button class="btn" id="restoreBtn">復元</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ====== 基本ストア ====== */
+const STORE_KEY = 'mbaQA.cards.v1';
+const FIELD_KEY = 'mbaQA.fields.v1';
+const SETTING_KEY = 'mbaQA.settings.v1';
+let cards = load(STORE_KEY, []);
+let settings = load(SETTING_KEY, {
+  apiKey: '',
+  prompt: `You are an MBA tutor. Read the QUOTE and propose 3 high-quality questions that test understanding, application, and critique.
+Return as a numbered list without explanations. Keep each question concise.`,
+  streak: {last:"", days:0}
+});
+const fieldsSet = new Set(load(FIELD_KEY, []));
+
+/* ====== ユーティリティ ====== */
+function load(k, fallback){ try{ return JSON.parse(localStorage.getItem(k)) ?? fallback }catch(e){ return fallback } }
+function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(cards)); localStorage.setItem(FIELD_KEY, JSON.stringify([...fieldsSet])); localStorage.setItem(SETTING_KEY, JSON.stringify(settings)); }
+function uid(){ return Math.random().toString(36).slice(2)+Date.now().toString(36) }
+function todayStr(){ const d=new Date(); d.setHours(0,0,0,0); return d.toISOString().slice(0,10); }
+function addDays(dateStr, n){ const d=new Date(dateStr); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function clamp(n,min,max){ return Math.max(min, Math.min(max, n)); }
+function humanDate(str){ if(!str) return ''; const d=new Date(str); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+/* ====== タブ ====== */
+document.querySelectorAll('.tabs button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    const tab=b.dataset.tab;
+    document.querySelectorAll('main .tab').forEach(s=>s.style.display = s.id===tab?'block':'none');
+    if(tab==='library') renderTable();
+    if(tab==='stats') renderStats();
+    if(tab==='create') refreshFieldsDatalist();
+  });
+});
+
+/* ====== 作成 ====== */
+const quoteInput = document.getElementById('quoteInput');
+const questionInput = document.getElementById('questionInput');
+const answerInput = document.getElementById('answerInput');
+const fieldInput = document.getElementById('fieldInput');
+const diffInput = document.getElementById('diffInput');
+const suggestionsDiv = document.getElementById('suggestions');
+
+document.getElementById('genQsBtn').addEventListener('click', async ()=>{
+  const key = settings.apiKey?.trim();
+  if(!key){ alert('設定タブで OpenAI APIキーを保存してください'); return; }
+  const quote = quoteInput.value.trim();
+  if(!quote){ alert('引用を入力してください'); return; }
+  suggestionsDiv.innerHTML = '<div class="muted">生成中…</div>';
+  try{
+    const prompt = settings.prompt + `\n\nQUOTE:\n"""${quote}"""`;
+    // gpt-4o-mini を想定（必要に応じて変更）
+    const r = await fetch('https://api.openai.com/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
+      body:JSON.stringify({
+        model:'gpt-4o-mini',
+        messages:[{role:'user', content: prompt}],
+        temperature:0.4
+      })
+    });
+    const data = await r.json();
+    const text = data.choices?.[0]?.message?.content ?? '';
+    const qs = text.split('\n').map(x=>x.replace(/^\s*\d+[\).\s]/,'').trim()).filter(Boolean).slice(0,3);
+    suggestionsDiv.innerHTML = qs.map(q=>`
+      <div class="card">
+        <div style="white-space:pre-wrap">${q}</div>
+        <div class="row" style="margin-top:.5rem"><button class="btn" data-pick="${encodeURIComponent(q)}">この質問を使う</button></div>
+      </div>
+    `).join('');
+    suggestionsDiv.querySelectorAll('button[data-pick]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        questionInput.value = decodeURIComponent(btn.dataset.pick);
+        window.scrollTo({top:questionInput.getBoundingClientRect().top + window.scrollY - 80, behavior:'smooth'});
+      });
+    });
+  }catch(e){
+    suggestionsDiv.innerHTML = `<div class="danger small">生成に失敗しました：${e}</div>`;
+  }
+});
+
+document.getElementById('saveBtn').addEventListener('click', saveCard);
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  quoteInput.value=''; questionInput.value=''; answerInput.value='';
+});
+document.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && e.metaKey===false && e.ctrlKey===false && document.getElementById('create').style.display!=='none'){ e.preventDefault(); saveCard(); }});
+
+function refreshFieldsDatalist(){
+  const dl = document.getElementById('fieldList'); dl.innerHTML='';
+  [...fieldsSet].sort().forEach(f=>{
+    const o=document.createElement('option'); o.value=f; dl.appendChild(o);
+  });
+}
+
+function saveCard(){
+  const quote = quoteInput.value.trim();
+  const q = questionInput.value.trim();
+  const a = answerInput.value.trim();
+  const field = fieldInput.value.trim() || 'General';
+  const diff = Number(diffInput.value)||2;
+  if(!q || !a){ alert('質問と回答は必須です'); return; }
+  const id = uid(); const d = todayStr();
+  const c = { id, quote, question:q, answer:a, field, difficulty:diff, createdAt:d, nextReviewAt:d, lastResult:null, stats:{seen:0, correct:0, wrong:0, streak:0} };
+  cards.unshift(c);
+  fieldsSet.add(field);
+  save(); refreshFieldsDatalist(); renderTable();
+  questionInput.value=''; answerInput.value=''; // 連続登録しやすいように
+}
+
+/* ====== ドリル ====== */
+let drillList = []; let pos=0; let sum={o:0,d:0,x:0};
+const qArea = document.getElementById('qArea');
+const aArea = document.getElementById('aArea');
+const counter = document.getElementById('counter');
+const progBar = document.getElementById('progBar');
+const metaField = document.getElementById('metaField');
+const metaDiff = document.getElementById('metaDiff');
+
+document.getElementById('startDrillBtn').addEventListener('click', ()=>{
+  const mode = document.getElementById('drillMode').value;
+  const size = clamp(Number(document.getElementById('batchSize').value)||20,1,999);
+  const field = document.getElementById('drillField').value.trim();
+  const maxDiff = Number(document.getElementById('maxDiff').value)||3;
+  const today = todayStr();
+  let list = cards.filter(c=>c.difficulty<=maxDiff);
+  if(field) list = list.filter(c=>c.field.toLowerCase().includes(field.toLowerCase()));
+  if(mode==='due'){ list = list.filter(c=>!c.nextReviewAt || c.nextReviewAt<=today); }
+  else if(mode==='random'){ /* all pass */ }
+  else { /* filter指定 = list as filtered */ }
+  shuffle(list);
+  drillList = list.slice(0,size);
+  pos=0; sum={o:0,d:0,x:0};
+  if(drillList.length===0){ alert('対象カードがありません'); return; }
+  document.getElementById('drillArea').style.display='block';
+  document.getElementById('drillDone').style.display='none';
+  showCurrent();
+});
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+
+function showCurrent(){
+  const c = drillList[pos];
+  qArea.textContent = c.question + (c.quote?`\n\n— 引用：${c.quote}`:'');
+  aArea.textContent = c.answer;
+  aArea.style.display='none';
+  counter.textContent = `${pos+1}/${drillList.length}`;
+  progBar.style.width = `${Math.round((pos)/drillList.length*100)}%`;
+  metaField.textContent = c.field; metaDiff.textContent = `難 ${c.difficulty}`;
+}
+document.getElementById('showAnsBtn').addEventListener('click', ()=>{ aArea.style.display='block'; });
+document.getElementById('nextBtn').addEventListener('click', nextCard);
+document.getElementById('markWrong').addEventListener('click',()=> grade('x'));
+document.getElementById('markDoubt').addEventListener('click',()=> grade('d'));
+document.getElementById('markRight').addEventListener('click',()=> grade('o'));
+document.addEventListener('keydown', e=>{
+  if(document.getElementById('drill').style.display==='none') return;
+  if(e.code==='Space'){ e.preventDefault(); aArea.style.display='block'; }
+  if(e.key==='1') grade('x');
+  if(e.key==='2') grade('d');
+  if(e.key==='3') grade('o');
+  if(e.key.toLowerCase()==='n') nextCard();
+});
+
+function grade(mark){
+  const c=drillList[pos];
+  if(mark==='o'){ sum.o++; c.stats.correct++; c.stats.seen++; c.lastResult='o'; c.stats.streak=(c.stats.streak||0)+1; c.nextReviewAt = scheduleNext(c.nextReviewAt, c.stats.streak); }
+  if(mark==='d'){ sum.d++; c.stats.seen++; c.lastResult='d'; c.stats.streak=0; c.nextReviewAt = addDays(todayStr(), 3); }
+  if(mark==='x'){ sum.x++; c.stats.wrong++; c.stats.seen++; c.lastResult='x'; c.stats.streak=0; c.nextReviewAt = addDays(todayStr(), 1); }
+  save(); nextCard();
+}
+function scheduleNext(currentNext, streak){
+  const base = todayStr();
+  if(streak<=1) return addDays(base,7);
+  if(streak===2) return addDays(base,14);
+  if(streak===3) return addDays(base,30);
+  return addDays(base, Math.min(90, 30 + (streak-3)*15)); // 上限90日
+}
+function nextCard(){
+  if(pos < drillList.length-1){ pos++; showCurrent(); }
+  else {
+    progBar.style.width = '100%';
+    document.getElementById('drillArea').style.display='none';
+    document.getElementById('drillDone').style.display='block';
+    document.getElementById('sumRight').textContent = sum.o;
+    document.getElementById('sumDoubt').textContent = sum.d;
+    document.getElementById('sumWrong').textContent = sum.x;
+    bumpStreak();
+    save();
+  }
+}
+function bumpStreak(){
+  const t=todayStr();
+  if(settings.streak.last===t) return;
+  const y=addDays(t,-1);
+  if(settings.streak.last===y) settings.streak.days=(settings.streak.days||0)+1;
+  else settings.streak.days=1;
+  settings.streak.last=t; save();
+}
+
+/* ====== ライブラリ ====== */
+const tbody = document.querySelector('#table tbody');
+const searchBox = document.getElementById('searchBox');
+const sortBy = document.getElementById('sortBy');
+searchBox.addEventListener('input', renderTable);
+sortBy.addEventListener('change', renderTable);
+
+document.getElementById('exportJson').addEventListener('click', ()=> download('mba-qa.json', JSON.stringify(cards,null,2)));
+document.getElementById('exportCsv').addEventListener('click', ()=> download('mba-qa.csv', toCSV(cards)));
+document.getElementById('importCsv').addEventListener('change', handleImportCsv);
+document.getElementById('wipeAll').addEventListener('click', ()=>{
+  if(!confirm('本当に全カードを削除しますか？')) return;
+  cards=[]; save(); renderTable();
+});
+
+function renderTable(){
+  let q = searchBox.value.trim().toLowerCase();
+  let list = cards.slice();
+  if(q){
+    list = list.filter(c=>{
+      return (c.question+c.answer+(c.quote||'')+c.field).toLowerCase().includes(q);
+    });
+  }
+  const key=sortBy.value;
+  list.sort((a,b)=>{
+    if(key==='difficulty') return (a.difficulty||2)-(b.difficulty||2);
+    if(key==='field') return (a.field||'').localeCompare(b.field||'');
+    if(key==='nextReviewAt') return (a.nextReviewAt||'').localeCompare(b.nextReviewAt||'');
+    return (b.createdAt||'').localeCompare(a.createdAt||''); // 作成日降順
+  });
+  tbody.innerHTML = list.map(c=>`
+    <tr>
+      <td><span class="pill">${escapeHtml(c.field||'')}</span></td>
+      <td>${c.difficulty||2}</td>
+      <td style="white-space:pre-wrap">${escapeHtml(c.question)}</td>
+      <td style="white-space:pre-wrap">${escapeHtml(c.answer)}</td>
+      <td class="small" style="white-space:pre-wrap">${escapeHtml(c.quote||'')}</td>
+      <td class="small">${escapeHtml(c.nextReviewAt||'')}</td>
+      <td class="small">
+        <button class="btn" data-edit="${c.id}">編集</button>
+        <button class="btn warn" data-del="${c.id}">削除</button>
+      </td>
+    </tr>
+  `).join('');
+  tbody.querySelectorAll('button[data-del]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const id=b.dataset.del;
+      if(!confirm('削除しますか？')) return;
+      cards = cards.filter(x=>x.id!==id); save(); renderTable();
+    });
+  });
+  tbody.querySelectorAll('button[data-edit]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const c = cards.find(x=>x.id===b.dataset.edit);
+      if(!c) return;
+      // 編集は作成タブで
+      document.querySelector('button[data-tab="create"]').click();
+      quoteInput.value=c.quote||''; questionInput.value=c.question; answerInput.value=c.answer;
+      fieldInput.value=c.field; diffInput.value=c.difficulty||2;
+      // 保存は新規扱い（ID引き継ぎたい場合は拡張余地）
+    });
+  });
+}
+
+function toCSV(list){
+  const head = ['quote','question','answer','field','difficulty','createdAt','nextReviewAt'];
+  const rows = [head.join(',')].concat(list.map(c=> head.map(k=>csvCell(c[k])).join(',')));
+  return rows.join('\n');
+}
+function csvCell(v){
+  if(v==null) return '';
+  const s=String(v).replace(/"/g,'""');
+  if(/[",\n]/.test(s)) return `"${s}"`;
+  return s;
+}
+function download(name, content){
+  const blob = new Blob([content],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+}
+async function handleImportCsv(e){
+  const file=e.target.files[0]; if(!file) return;
+  const text = await file.text();
+  const rows = text.split(/\r?\n/).filter(x=>x.trim().length);
+  const head = rows.shift().split(',');
+  const idx = (k)=> head.indexOf(k);
+  let count=0;
+  rows.forEach(line=>{
+    const cols = parseCsvLine(line);
+    const obj = {
+      id: uid(),
+      quote: cols[idx('quote')]||'',
+      question: cols[idx('question')]||'',
+      answer: cols[idx('answer')]||'',
+      field: cols[idx('field')]||'General',
+      difficulty: Number(cols[idx('difficulty')]||2),
+      createdAt: cols[idx('createdAt')]||todayStr(),
+      nextReviewAt: cols[idx('nextReviewAt')]||todayStr(),
+      lastResult:null,
+      stats:{seen:0,correct:0,wrong:0,streak:0}
+    };
+    if(obj.question && obj.answer){ cards.push(obj); fieldsSet.add(obj.field); count++; }
+  });
+  save(); renderTable(); refreshFieldsDatalist();
+  alert(`${count} 件インポートしました`);
+}
+function parseCsvLine(line){
+  const out=[]; let cur=''; let inQ=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(inQ){
+      if(ch==='"'){
+        if(line[i+1]==='"'){ cur+='"'; i++; } else { inQ=false; }
+      } else cur+=ch;
+    } else {
+      if(ch===','){ out.push(cur); cur=''; }
+      else if(ch==='"'){ inQ=true; }
+      else cur+=ch;
+    }
+  }
+  out.push(cur); return out;
+}
+function escapeHtml(s){ return String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+/* ====== 成績 ====== */
+function renderStats(){
+  const t = todayStr();
+  const due = cards.filter(c=>!c.nextReviewAt || c.nextReviewAt<=t).length;
+  document.getElementById('stCards').textContent = cards.length;
+  document.getElementById('stDue').textContent = due;
+  document.getElementById('stStreak').textContent = settings.streak?.days||0;
+
+  // 分野別集計
+  const map = {};
+  cards.forEach(c=>{
+    const f=c.field||'General';
+    map[f] = map[f]||{seen:0,correct:0};
+    map[f].seen += c.stats?.seen||0;
+    map[f].correct += c.stats?.correct||0;
+  });
+  const container = document.getElementById('fieldStats'); container.innerHTML='';
+  Object.entries(map).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([f,v])=>{
+    const rate = v.seen? Math.round(v.correct/v.seen*100):0;
+    const row = document.createElement('div'); row.style.marginBottom='.5rem';
+    row.innerHTML = `
+      <div class="flex"><strong>${escapeHtml(f)}</strong><span class="right">${rate}%</span></div>
+      <div class="progress"><div style="width:${rate}%"></div></div>
+      <div class="small muted">出題:${v.seen} / 正解:${v.correct}</div>
+    `;
+    container.appendChild(row);
+  });
+}
+
+/* ====== 設定 ====== */
+const apiKeyInput = document.getElementById('apiKeyInput');
+const promptTpl = document.getElementById('promptTpl');
+apiKeyInput.value = settings.apiKey||'';
+promptTpl.value = settings.prompt||'';
+
+document.getElementById('saveApiKey').addEventListener('click',()=>{ settings.apiKey = apiKeyInput.value.trim(); save(); alert('保存しました'); });
+document.getElementById('clearApiKey').addEventListener('click',()=>{ settings.apiKey=''; apiKeyInput.value=''; save(); alert('削除しました'); });
+document.getElementById('savePrompt').addEventListener('click',()=>{ settings.prompt = promptTpl.value; save(); alert('保存しました'); });
+
+/* 初期描画 */
+refreshFieldsDatalist(); renderTable(); renderStats();
+</script>
+</body>
+</html>
